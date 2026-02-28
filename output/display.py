@@ -1,7 +1,10 @@
 """
-Terminal output display using rich library.
+Terminal output display using rich library, with CSV/JSON export support.
 """
 
+import csv
+import json
+import os
 from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
@@ -217,3 +220,77 @@ class ResultsDisplay:
             console.print()
         else:
             console.print("[red]Could not fetch sectors[/red]")
+
+    @staticmethod
+    def export_results(scored_stocks: List[Dict],
+                       profile: str,
+                       output_path: str,
+                       fmt: Optional[str] = None):
+        """
+        Export scored stocks to CSV or JSON.
+
+        Args:
+            scored_stocks: List of scored stock dictionaries
+            profile: Profile name used for scoring
+            output_path: File path to write to
+            fmt: Format ('csv' or 'json'). If None, inferred from file extension.
+        """
+        if not scored_stocks:
+            console.print("[red]No stocks to export[/red]")
+            return
+
+        if fmt is None:
+            ext = os.path.splitext(output_path)[1].lower()
+            fmt = 'json' if ext == '.json' else 'csv'
+
+        if fmt == 'json':
+            ResultsDisplay._export_json(scored_stocks, profile, output_path)
+        else:
+            ResultsDisplay._export_csv(scored_stocks, output_path)
+
+        console.print(f"[green]✓[/green] Results exported to {output_path}")
+
+    @staticmethod
+    def _export_csv(scored_stocks: List[Dict], output_path: str):
+        """Export results to CSV."""
+        # Build a flat list of ratio names from the first stock
+        ratio_names = sorted(scored_stocks[0]['ratios'].keys())
+
+        fieldnames = ['rank', 'ticker', 'score', 'coverage'] + ratio_names
+
+        with open(output_path, 'w', newline='') as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+
+            for rank, stock in enumerate(scored_stocks, 1):
+                row = {
+                    'rank': rank,
+                    'ticker': stock['ticker'],
+                    'score': stock['score'],
+                    'coverage': stock['coverage'],
+                }
+                for name in ratio_names:
+                    row[name] = stock['ratios'].get(name)
+                writer.writerow(row)
+
+    @staticmethod
+    def _export_json(scored_stocks: List[Dict], profile: str, output_path: str):
+        """Export results to JSON."""
+        export_data = {
+            'profile': profile,
+            'stock_count': len(scored_stocks),
+            'stocks': [],
+        }
+
+        for rank, stock in enumerate(scored_stocks, 1):
+            export_data['stocks'].append({
+                'rank': rank,
+                'ticker': stock['ticker'],
+                'score': stock['score'],
+                'coverage': stock['coverage'],
+                'ratios': stock['ratios'],
+                'ratio_scores': stock['ratio_scores'],
+            })
+
+        with open(output_path, 'w') as f:
+            json.dump(export_data, f, indent=2)

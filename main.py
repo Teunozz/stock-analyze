@@ -70,7 +70,9 @@ def analyze_stocks(tickers: List[str],
                   profile: str,
                   top_n: int = None,
                   verbose: bool = False,
-                  max_workers: int = 10):
+                  max_workers: int = 10,
+                  output: str = None,
+                  output_format: str = None):
     """
     Analyze multiple stocks and display results.
 
@@ -80,6 +82,8 @@ def analyze_stocks(tickers: List[str],
         top_n: Number of top stocks to show
         verbose: Show detailed information
         max_workers: Maximum number of parallel workers
+        output: File path for CSV/JSON export (None to skip export)
+        output_format: Export format ('csv' or 'json', None to infer from extension)
     """
     if not tickers:
         ResultsDisplay.display_error("No tickers to analyze")
@@ -122,6 +126,11 @@ def analyze_stocks(tickers: List[str],
 
     # Display results
     ResultsDisplay.display_scores(scored_stocks, profile, top_n, verbose)
+
+    # Export results if requested
+    if output:
+        display_stocks = scored_stocks[:top_n] if top_n else scored_stocks
+        ResultsDisplay.export_results(display_stocks, profile, output, output_format)
 
 
 def main():
@@ -174,6 +183,12 @@ Examples:
     # Output options
     parser.add_argument('--top', '-n', type=int, help='Show only top N stocks')
     parser.add_argument('--verbose', '-v', action='store_true', help='Show detailed ratio information')
+
+    # Export options
+    parser.add_argument('--output', '-o', help='Export results to file (CSV or JSON)')
+    parser.add_argument('--format', dest='output_format',
+                       choices=['csv', 'json'],
+                       help='Output format (default: inferred from file extension)')
 
     # Other options
     parser.add_argument('--workers', '-w', type=int, default=10,
@@ -230,7 +245,9 @@ Examples:
         profile=args.profile,
         top_n=args.top,
         verbose=args.verbose,
-        max_workers=args.workers
+        max_workers=args.workers,
+        output=args.output,
+        output_format=args.output_format
     )
 
 
